@@ -22,9 +22,11 @@ if [[ "$TEMPLATE_DIR" != "/work" && -f /work/appliance.env ]]; then
 fi
 
 ARCH="${ARCH:-armhf}"
+HOST_ARCH="$(uname -m)"
+QEMU_BIN=""
 case "$ARCH" in
-    armhf) QEMU_BIN="qemu-arm-static" ;;
-    arm64) QEMU_BIN="qemu-aarch64-static" ;;
+    armhf) [[ "$HOST_ARCH" == arm* ]] || QEMU_BIN="qemu-arm-static" ;;
+    arm64) [[ "$HOST_ARCH" == "aarch64" ]] || QEMU_BIN="qemu-aarch64-static" ;;
     *) echo "ERROR: Unsupported ARCH: $ARCH (expected armhf or arm64)" >&2; exit 1 ;;
 esac
 
@@ -120,7 +122,9 @@ mount --bind /dev/pts "$MNT_BASE/dev/pts"
 mount -t proc proc "$MNT_BASE/proc"
 mount -t sysfs sysfs "$MNT_BASE/sys"
 
-cp "/usr/bin/${QEMU_BIN}" "$MNT_BASE/usr/bin/${QEMU_BIN}"
+if [[ -n "$QEMU_BIN" ]]; then
+    cp "/usr/bin/${QEMU_BIN}" "$MNT_BASE/usr/bin/${QEMU_BIN}"
+fi
 
 # Stage merged appliance.env
 cat "$TEMPLATE_DIR/appliance.env" > "$MNT_BASE/tmp/appliance.env"
@@ -158,7 +162,10 @@ cp /etc/resolv.conf "$MNT_BASE/etc/resolv.conf"
 
 chroot "$MNT_BASE" /tmp/customize-chroot.sh
 
-rm -f "$MNT_BASE/usr/bin/${QEMU_BIN}" "$MNT_BASE/etc/resolv.conf"
+if [[ -n "$QEMU_BIN" ]]; then
+    rm -f "$MNT_BASE/usr/bin/${QEMU_BIN}"
+fi
+rm -f "$MNT_BASE/etc/resolv.conf"
 if [[ -f "$MNT_BASE/etc/resolv.conf.orig" ]]; then
     mv "$MNT_BASE/etc/resolv.conf.orig" "$MNT_BASE/etc/resolv.conf"
 fi
