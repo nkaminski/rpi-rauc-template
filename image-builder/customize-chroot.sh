@@ -83,7 +83,6 @@ systemctl mask \
 systemctl enable \
     ssh.service \
     appliance-boot-config.service \
-    appliance-powersave.service \
     appliance-rauc-good.service
 
 if [[ -x /tmp/app/install.sh ]]; then
