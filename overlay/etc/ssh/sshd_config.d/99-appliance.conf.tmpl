@@ -1,0 +1,10 @@
+# Key-based SSH management only; authorized_keys loaded from FAT32 boot partition into /run.
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AllowUsers __ADMIN_USER__
+AuthorizedKeysFile /run/appliance-ssh/authorized_keys
+MaxAuthTries 3
+X11Forwarding no
+AllowTcpForwarding no

@@ -1,0 +1,3 @@
+# Paste one or more SSH public keys (e.g. ssh-ed25519 AAAA... user@host) below.
+# SSH is configured for key-based authentication ONLY.
+# Password authentication and root login are permanently disabled.

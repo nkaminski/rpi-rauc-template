@@ -1,0 +1,8 @@
+dist/
+.cache/
+*.img
+*.img.xz
+*.raucb
+*.pem
+__pycache__/
+*.pyc

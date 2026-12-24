@@ -1,0 +1,49 @@
+FROM debian:trixie-slim
+
+ARG UBOOT_TAG=v2025.04
+ARG UBOOT_DEFCONFIG=rpi_defconfig
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    bc \
+    bison \
+    ca-certificates \
+    curl \
+    dosfstools \
+    e2fsprogs \
+    fdisk \
+    flex \
+    gcc \
+    gcc-arm-linux-gnueabihf \
+    git \
+    kpartx \
+    libgnutls28-dev \
+    libssl-dev \
+    make \
+    mount \
+    parted \
+    python3 \
+    qemu-user-static \
+    rauc \
+    squashfs-tools \
+    u-boot-tools \
+    udev \
+    util-linux \
+    xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# Build mainline U-Boot with redundant raw MMC environment for RAUC A/B booting
+COPY uboot/rpi_rauc.fragment /tmp/rpi_rauc.fragment
+COPY uboot/boot.cmd /tmp/boot.cmd
+RUN git clone --depth 1 --branch "${UBOOT_TAG}" https://source.denx.de/u-boot/u-boot.git /tmp/u-boot \
+    && cd /tmp/u-boot \
+    && ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- make "${UBOOT_DEFCONFIG}" \
+    && ./scripts/kconfig/merge_config.sh -m .config /tmp/rpi_rauc.fragment \
+    && ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- make olddefconfig \
+    && ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- make -j"$(nproc)" \
+    && mkdir -p /opt/uboot \
+    && cp u-boot.bin /opt/uboot/u-boot.bin \
+    && mkimage -A arm -T script -C none -n "RAUC A/B Boot" -d /tmp/boot.cmd /opt/uboot/boot.scr \
+    && rm -rf /tmp/u-boot /tmp/rpi_rauc.fragment /tmp/boot.cmd
+
+WORKDIR /work
+ENTRYPOINT ["/bin/bash", "-c", "if [ -x /template/image-builder/build.sh ]; then exec /template/image-builder/build.sh \"$@\"; else exec /work/image-builder/build.sh \"$@\"; fi", "--"]

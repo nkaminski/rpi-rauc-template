@@ -1,0 +1,12 @@
+[Unit]
+Description=Mark active RAUC slot good after healthcheck unit succeeds
+After=__HEALTHCHECK_UNIT__ network-online.target
+Requires=__HEALTHCHECK_UNIT__
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/rauc status mark-good
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+[system]
+compatible=__RAUC_COMPATIBLE__
+bootloader=uboot
+statusfile=/run/rauc/status
+
+[keyring]
+path=/etc/rauc/keyring.pem
+
+[slot.rootfs.0]
+device=/dev/mmcblk0p2
+type=ext4
+bootname=A
+
+[slot.rootfs.1]
+device=/dev/mmcblk0p3
+type=ext4
+bootname=B

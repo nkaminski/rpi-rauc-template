@@ -1,0 +1,51 @@
+# Generic U-Boot RAUC A/B boot script for Raspberry Pi (32-bit armhf)
+# Compiled to boot.scr via: mkimage -A arm -T script -C none -d boot.cmd boot.scr
+
+test -n "${BOOT_ORDER}" || setenv BOOT_ORDER "A B"
+test -n "${BOOT_A_LEFT}" || setenv BOOT_A_LEFT 3
+test -n "${BOOT_B_LEFT}" || setenv BOOT_B_LEFT 3
+
+setenv rauc_slot ""
+setenv rootpart ""
+setenv rootdev ""
+
+for BOOT_SLOT in "${BOOT_ORDER}"; do
+    if test "x${rauc_slot}" != "x"; then
+        # Slot already selected
+    elif test "x${BOOT_SLOT}" = "xA"; then
+        if test 0x${BOOT_A_LEFT} -gt 0; then
+            setexpr BOOT_A_LEFT ${BOOT_A_LEFT} - 1
+            echo "RAUC: Booting slot A (${BOOT_A_LEFT} attempts remaining)"
+            setenv rauc_slot "A"
+            setenv rootpart "2"
+            setenv rootdev "/dev/mmcblk0p2"
+        fi
+    elif test "x${BOOT_SLOT}" = "xB"; then
+        if test 0x${BOOT_B_LEFT} -gt 0; then
+            setexpr BOOT_B_LEFT ${BOOT_B_LEFT} - 1
+            echo "RAUC: Booting slot B (${BOOT_B_LEFT} attempts remaining)"
+            setenv rauc_slot "B"
+            setenv rootpart "3"
+            setenv rootdev "/dev/mmcblk0p3"
+        fi
+    fi
+done
+
+if test -n "${rauc_slot}"; then
+    saveenv
+else
+    echo "RAUC: No valid slot found; resetting boot attempts and rebooting"
+    setenv BOOT_A_LEFT 3
+    setenv BOOT_B_LEFT 3
+    saveenv
+    reset
+fi
+
+echo "RAUC: Loading kernel and initrd from mmc 0:${rootpart}"
+ext4load mmc 0:${rootpart} ${kernel_addr_r} /boot/zImage
+ext4load mmc 0:${rootpart} ${ramdisk_addr_r} /boot/uInitrd
+
+setenv bootargs "console=serial0,115200 console=tty1 root=${rootdev} rootfstype=ext4 fsck.repair=yes rootwait quiet overlayroot=tmpfs rauc.slot=${rauc_slot}"
+
+# Boot using ${fdt_addr} prepared by Raspberry Pi start.elf (preserves config.txt dtparams)
+bootz ${kernel_addr_r} ${ramdisk_addr_r} ${fdt_addr}
