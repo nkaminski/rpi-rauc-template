@@ -21,6 +21,13 @@ if [[ "$TEMPLATE_DIR" != "/work" && -f /work/appliance.env ]]; then
     source /work/appliance.env
 fi
 
+ARCH="${ARCH:-armhf}"
+case "$ARCH" in
+    armhf) QEMU_BIN="qemu-arm-static" ;;
+    arm64) QEMU_BIN="qemu-aarch64-static" ;;
+    *) echo "ERROR: Unsupported ARCH: $ARCH (expected armhf or arm64)" >&2; exit 1 ;;
+esac
+
 BASE_IMAGE_PATH="${BASE_IMAGE_PATH:-}"
 BUNDLE_VERSION="${BUNDLE_VERSION:-1.0.0}"
 KEY_DIR="${KEY_DIR:-/keys}"
@@ -113,7 +120,7 @@ mount --bind /dev/pts "$MNT_BASE/dev/pts"
 mount -t proc proc "$MNT_BASE/proc"
 mount -t sysfs sysfs "$MNT_BASE/sys"
 
-cp /usr/bin/qemu-arm-static "$MNT_BASE/usr/bin/qemu-arm-static"
+cp "/usr/bin/${QEMU_BIN}" "$MNT_BASE/usr/bin/${QEMU_BIN}"
 
 # Stage merged appliance.env
 cat "$TEMPLATE_DIR/appliance.env" > "$MNT_BASE/tmp/appliance.env"
@@ -151,7 +158,7 @@ cp /etc/resolv.conf "$MNT_BASE/etc/resolv.conf"
 
 chroot "$MNT_BASE" /tmp/customize-chroot.sh
 
-rm -f "$MNT_BASE/usr/bin/qemu-arm-static" "$MNT_BASE/etc/resolv.conf"
+rm -f "$MNT_BASE/usr/bin/${QEMU_BIN}" "$MNT_BASE/etc/resolv.conf"
 if [[ -f "$MNT_BASE/etc/resolv.conf.orig" ]]; then
     mv "$MNT_BASE/etc/resolv.conf.orig" "$MNT_BASE/etc/resolv.conf"
 fi
@@ -166,13 +173,16 @@ cp -ax "$MNT_BASE/." "$MNT_SLOT/"
 mkdir -p "$MNT_SLOT/boot/firmware"
 umount "$MNT_SLOT"
 
-# Copy Pi firmware files out and release base image mounts/loops before A/B assembly
+# Copy Pi firmware files and DT overlays out and release base image mounts/loops before A/B assembly
 mkdir -p "$WORK_DIR/fw"
 for fw in bootcode.bin start.elf start_cd.elf start4.elf start4cd.elf fixup.dat fixup_cd.dat fixup4.dat fixup4cd.dat ${DTB_GLOB}; do
     for path in "$MNT_BASE/boot/firmware/"$fw; do
         [[ -e "$path" ]] && cp "$path" "$WORK_DIR/fw/"
     done
 done
+if [[ -d "$MNT_BASE/boot/firmware/overlays" ]]; then
+    cp -a "$MNT_BASE/boot/firmware/overlays" "$WORK_DIR/fw/"
+fi
 umount -lf "$MNT_BASE/boot/firmware" "$MNT_BASE"
 detach_all_loops
 
@@ -228,6 +238,9 @@ cp /opt/uboot/boot.scr "$MNT_BOOT/boot.scr"
 cp -r "$TEMPLATE_DIR/overlay/boot/firmware/." "$MNT_BOOT/"
 if [[ "$TEMPLATE_DIR" != "/work" && -d /work/overlay/boot/firmware ]]; then
     cp -r /work/overlay/boot/firmware/. "$MNT_BOOT/"
+fi
+if [[ "$ARCH" == "arm64" ]] && ! grep -q '^arm_64bit=1' "$MNT_BOOT/config.txt"; then
+    sed -i '1i arm_64bit=1' "$MNT_BOOT/config.txt"
 fi
 umount "$MNT_BOOT"
 

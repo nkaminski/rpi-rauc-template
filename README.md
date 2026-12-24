@@ -1,13 +1,13 @@
 # rpi-rauc-template
 
-Reusable template for building **immutable, headless Raspberry Pi OS (32-bit `armhf`) appliances** with **RAUC + mainline U-Boot atomic A/B remote updates** and automatic hardware-watchdog rollback.
+Reusable template for building **immutable Raspberry Pi OS (`armhf` and `arm64`) appliances** with **RAUC + mainline U-Boot atomic A/B remote updates** and automatic hardware-watchdog rollback.
 
 ## Features
 - **Atomic A/B OTA & Rollback:** Signed RAUC `verity` bundles (`p2` Slot A / `p3` Slot B), mainline U-Boot with redundant dual-CRC raw MMC env (`0x400000` / `0x420000`), and automatic commit via `appliance-rauc-good.service` once `HEALTHCHECK_UNIT` is ready.
 - **Immutable OS:** Native Raspberry Pi OS OverlayFS (`overlayroot=tmpfs`), read-only `/boot/firmware` (`ro`), and a `16M` volatile RAM journald cap.
 - **FAT32 Runtime Config:** Standard Netplan v2 (`network.yaml`) and key-only SSH (`authorized_keys`) copied into `/run` at early boot and preserved across OTA updates.
 - **Hardware Watchdog & Clean Base Config:** Broadcom 14 s hardware watchdog (`dtparam=watchdog=on`) and `kernel=u-boot.bin` in base `config.txt`; apps customize audio/video/power via `include config.app.txt`.
-- **Multi-Pi Ready:** Defaults to Pi 1 / Zero (`rpi_defconfig`); presets for Pi 2, Pi 3, and Pi 4 in [appliance.env](appliance.env).
+- **Multi-Pi Ready (`armhf` & `arm64`):** Defaults to Pi 1 / Zero (`armhf`, `rpi_defconfig`); presets for Pi 2, Pi 3, Pi 4, Pi 5, and Zero 2 W (`arm64`, `rpi_arm64_defconfig`) in [appliance.env](appliance.env). Device tree `overlays/` are copied automatically.
 
 ---
 
@@ -58,8 +58,9 @@ Keep `rpi-rauc-template` in a sibling directory (`../rpi-rauc-template`) and put
 ```bash
 source appliance.env
 docker build -f image-builder/Containerfile \
+  --build-arg ARCH="$ARCH" \
   --build-arg UBOOT_DEFCONFIG="$UBOOT_DEFCONFIG" \
-  -t rpi-rauc-builder image-builder/
+  -t "rpi-rauc-builder-${ARCH}" image-builder/
 ```
 
 ### 4. Build the A/B Image & Signed RAUC Bundle

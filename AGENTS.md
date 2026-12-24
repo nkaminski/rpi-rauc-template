@@ -1,7 +1,7 @@
 # AGENTS.md — rpi-rauc-template
 
 ## Project Purpose
-Reusable template and shared build pipeline for **immutable, headless Raspberry Pi OS (32-bit `armhf`) appliances** using **RAUC + mainline U-Boot** for atomic A/B remote OTA updates with automatic hardware-watchdog rollback.
+Reusable template and shared build pipeline for **immutable Raspberry Pi OS (`armhf` and `arm64`) appliances** using **RAUC + mainline U-Boot** for atomic A/B remote OTA updates with automatic hardware-watchdog rollback.
 
 Keep this repository **100% generic** — never add application-specific packages, services, or secrets here.
 
@@ -16,7 +16,7 @@ When asked to build a new purpose-specific Raspberry Pi appliance using this tem
    - `RAUC_COMPATIBLE` (unique compatibility ID per appliance/hardware model)
    - `HOSTNAME`, `ADMIN_USER` (defaults to `admin`)
    - `HEALTHCHECK_UNIT` (the main app's systemd unit, ideally `Type=notify` with `READY=1`, which must succeed before `appliance-rauc-good.service` calls `rauc status mark-good`)
-   - Hardware preset if not Pi 1/Zero: `UBOOT_DEFCONFIG`, `KERNEL_IMG`, `INITRD_IMG`, `DTB_GLOB`
+   - Hardware preset if not Pi 1/Zero: `ARCH` (`armhf` or `arm64`), `UBOOT_DEFCONFIG`, `KERNEL_IMG`, `INITRD_IMG`, `DTB_GLOB`, `BASE_IMAGE_URL`
 2. **Add application code** in `src/` (automatically staged to `/tmp/src` inside the chroot) and/or `app/` (staged to `/tmp/app`).
 3. **Add `app/install.sh`** (executable chroot hook) to:
    - Install app-only Debian APT packages (`apt-get install -y --no-install-recommends ...`)
@@ -45,7 +45,7 @@ When asked to build a new purpose-specific Raspberry Pi appliance using this tem
 ## Critical Invariants (Do Not Break)
 1. **BCM2835 Hardware Watchdog Limit:** `overlay/etc/systemd/system.conf.d/watchdog.conf` MUST keep `RuntimeWatchdogSec <= 15s` (`14s` default); values > 15 s overflow the BCM2835 hardware timer and cause boot loops.
 2. **Read-Only FAT32 Boot Partition:** `/boot/firmware` (`/dev/mmcblk0p1`) is mounted `ro` in `/etc/fstab`. The redundant dual-CRC U-Boot environment lives in the unpartitioned 8 MiB gap before `p1` (`0x400000` and `0x420000`, `0x20000` bytes each) — keep `image-builder/uboot/rpi_rauc.fragment`, `overlay/etc/fw_env.config`, and `GAP_SIZE_MB=8` in `image-builder/build.sh` strictly synchronized.
-3. **Self-Contained A/B Slots:** Each ext4 rootfs slot (`p2` Slot A, `p3` Slot B, `SLOT_SIZE_MB=2560` MiB) carries its own `/boot/zImage` and `/boot/uInitrd` (with OverlayFS initramfs). U-Boot passes `${fdt_addr}` prepared by `start.elf` so `config.txt` `dtparam=` settings (`watchdog=on`, `audio=off`, etc.) are preserved.
+3. **Self-Contained A/B Slots:** Each ext4 rootfs slot (`p2` Slot A, `p3` Slot B, `SLOT_SIZE_MB=2560` MiB) carries its own kernel (`/boot/zImage` for `armhf`, uncompressed `/boot/Image` for `arm64`) and `/boot/uInitrd` (with OverlayFS initramfs). U-Boot passes `${fdt_addr}` prepared by `start.elf` so `config.txt` `dtparam=`/`dtoverlay=` settings are preserved; `overlays/` is copied to `p1` automatically, and `arm_64bit=1` is injected into `p1/config.txt` when `ARCH=arm64`.
 4. **Standard Boot Config Only:** Keep `scripts/appliance-boot-config.sh` a minimal POSIX `/bin/sh` script copying standard Netplan v2 `/boot/firmware/network.yaml` and `/boot/firmware/authorized_keys` to `/run` (no custom network syntax, no Python dependency in the base template).
 5. **Base vs. App `config.txt`:** Keep `overlay/boot/firmware/config.txt` minimal (`kernel=u-boot.bin`, `dtparam=watchdog=on`, `include config.app.txt`) so downstream appliances can enable or disable audio/video/overlays via `overlay/boot/firmware/config.app.txt`. Avoid negative `over_voltage` in `config.app.txt` for reliability.
 6. **Bounded RAM Logs:** Keep `Storage=volatile` and `RuntimeMaxUse=16M` in `overlay/etc/systemd/journald.conf.d/volatile.conf` so 256 MB / 512 MB Pi 1/Zero boards never OOM under OverlayFS.

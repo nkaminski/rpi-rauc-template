@@ -89,14 +89,26 @@ if [[ -x /tmp/app/install.sh ]]; then
     /tmp/app/install.sh
 fi
 
-echo "==> Enabling OverlayFS initramfs and packaging /boot/zImage + /boot/uInitrd"
+ARCH="${ARCH:-armhf}"
+echo "==> Enabling OverlayFS initramfs and packaging kernel + /boot/uInitrd (${ARCH})"
 raspi-config nonint enable_overlayfs
 
-if [[ -f "/boot/firmware/${KERNEL_IMG}" ]]; then
-    cp "/boot/firmware/${KERNEL_IMG}" /boot/zImage
-else
+if [[ ! -f "/boot/firmware/${KERNEL_IMG}" ]]; then
     echo "ERROR: /boot/firmware/${KERNEL_IMG} not found" >&2
     exit 1
+fi
+
+if [[ "${ARCH}" == "arm64" ]]; then
+    # Raspberry Pi OS ships kernel8.img gzip-compressed; U-Boot booti requires raw Image
+    if gzip -t "/boot/firmware/${KERNEL_IMG}" 2>/dev/null; then
+        gzip -dc "/boot/firmware/${KERNEL_IMG}" > /boot/Image
+    else
+        cp "/boot/firmware/${KERNEL_IMG}" /boot/Image
+    fi
+    MKIMAGE_ARCH="arm64"
+else
+    cp "/boot/firmware/${KERNEL_IMG}" /boot/zImage
+    MKIMAGE_ARCH="arm"
 fi
 
 INITRD_SRC=""
@@ -110,7 +122,7 @@ if [[ -z "$INITRD_SRC" ]]; then
     echo "ERROR: No initramfs found after enabling OverlayFS" >&2
     exit 1
 fi
-mkimage -A arm -O linux -T ramdisk -C none -n "OverlayFS Initrd" -d "$INITRD_SRC" /boot/uInitrd
+mkimage -A "${MKIMAGE_ARCH}" -O linux -T ramdisk -C none -n "OverlayFS Initrd" -d "$INITRD_SRC" /boot/uInitrd
 
 echo "==> Cleaning up caches and temporary files"
 apt-get autoremove -y --purge

@@ -1,9 +1,16 @@
 FROM debian:trixie-slim
 
+ARG ARCH=armhf
 ARG UBOOT_TAG=v2025.04
 ARG UBOOT_DEFCONFIG=rpi_defconfig
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN set -eux; \
+    case "${ARCH}" in \
+        armhf) CROSS_PKG=gcc-arm-linux-gnueabihf ;; \
+        arm64) CROSS_PKG=gcc-aarch64-linux-gnu ;; \
+        *) echo "Unsupported ARCH: ${ARCH}" >&2; exit 1 ;; \
+    esac; \
+    apt-get update && apt-get install -y --no-install-recommends \
     bc \
     bison \
     ca-certificates \
@@ -13,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fdisk \
     flex \
     gcc \
-    gcc-arm-linux-gnueabihf \
+    "${CROSS_PKG}" \
     git \
     kpartx \
     libgnutls28-dev \
@@ -34,15 +41,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Build mainline U-Boot with redundant raw MMC environment for RAUC A/B booting
 COPY uboot/rpi_rauc.fragment /tmp/rpi_rauc.fragment
 COPY uboot/boot.cmd /tmp/boot.cmd
-RUN git clone --depth 1 --branch "${UBOOT_TAG}" https://source.denx.de/u-boot/u-boot.git /tmp/u-boot \
+RUN set -eux; \
+    case "${ARCH}" in \
+        armhf) CROSS_PREFIX=arm-linux-gnueabihf-; MKIMAGE_ARCH=arm ;; \
+        arm64) CROSS_PREFIX=aarch64-linux-gnu-; MKIMAGE_ARCH=arm64 ;; \
+    esac; \
+    git clone --depth 1 --branch "${UBOOT_TAG}" https://source.denx.de/u-boot/u-boot.git /tmp/u-boot \
     && cd /tmp/u-boot \
-    && ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- make "${UBOOT_DEFCONFIG}" \
+    && ARCH=arm CROSS_COMPILE="${CROSS_PREFIX}" make "${UBOOT_DEFCONFIG}" \
     && ./scripts/kconfig/merge_config.sh -m .config /tmp/rpi_rauc.fragment \
-    && ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- make olddefconfig \
-    && ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- make -j"$(nproc)" \
+    && ARCH=arm CROSS_COMPILE="${CROSS_PREFIX}" make olddefconfig \
+    && ARCH=arm CROSS_COMPILE="${CROSS_PREFIX}" make -j"$(nproc)" \
     && mkdir -p /opt/uboot \
     && cp u-boot.bin /opt/uboot/u-boot.bin \
-    && mkimage -A arm -T script -C none -n "RAUC A/B Boot" -d /tmp/boot.cmd /opt/uboot/boot.scr \
+    && mkimage -A "${MKIMAGE_ARCH}" -T script -C none -n "RAUC A/B Boot" -d /tmp/boot.cmd /opt/uboot/boot.scr \
     && rm -rf /tmp/u-boot /tmp/rpi_rauc.fragment /tmp/boot.cmd
 
 WORKDIR /work

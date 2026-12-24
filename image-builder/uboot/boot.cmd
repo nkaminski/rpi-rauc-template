@@ -1,5 +1,5 @@
-# Generic U-Boot RAUC A/B boot script for Raspberry Pi (32-bit armhf)
-# Compiled to boot.scr via: mkimage -A arm -T script -C none -d boot.cmd boot.scr
+# Generic U-Boot RAUC A/B boot script for Raspberry Pi (32-bit armhf and 64-bit arm64)
+# Compiled to boot.scr via: mkimage -A arm|arm64 -T script -C none -d boot.cmd boot.scr
 
 test -n "${BOOT_ORDER}" || setenv BOOT_ORDER "A B"
 test -n "${BOOT_A_LEFT}" || setenv BOOT_A_LEFT 3
@@ -41,10 +41,6 @@ else
     reset
 fi
 
-echo "RAUC: Loading kernel and initrd from mmc 0:${rootpart}"
-ext4load mmc 0:${rootpart} ${kernel_addr_r} /boot/zImage
-ext4load mmc 0:${rootpart} ${ramdisk_addr_r} /boot/uInitrd
-
 if test "x${DEV_MODE}" = "x1"; then
     echo "WARNING: Booting in DEVELOPER MODE (mutable rootfs, OverlayFS disabled)"
     setenv overlay_arg "overlayroot=disabled"
@@ -55,4 +51,13 @@ fi
 setenv bootargs "console=serial0,115200 console=tty1 root=${rootdev} rootfstype=ext4 fsck.repair=yes rootwait quiet ${overlay_arg} rauc.slot=${rauc_slot}"
 
 # Boot using ${fdt_addr} prepared by Raspberry Pi start.elf (preserves config.txt dtparams)
-bootz ${kernel_addr_r} ${ramdisk_addr_r} ${fdt_addr}
+echo "RAUC: Loading kernel and initrd from mmc 0:${rootpart}"
+if test -e mmc 0:${rootpart} /boot/Image; then
+    ext4load mmc 0:${rootpart} ${kernel_addr_r} /boot/Image
+    ext4load mmc 0:${rootpart} ${ramdisk_addr_r} /boot/uInitrd
+    booti ${kernel_addr_r} ${ramdisk_addr_r} ${fdt_addr}
+else
+    ext4load mmc 0:${rootpart} ${kernel_addr_r} /boot/zImage
+    ext4load mmc 0:${rootpart} ${ramdisk_addr_r} /boot/uInitrd
+    bootz ${kernel_addr_r} ${ramdisk_addr_r} ${fdt_addr}
+fi
