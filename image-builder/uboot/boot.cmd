@@ -45,7 +45,14 @@ echo "RAUC: Loading kernel and initrd from mmc 0:${rootpart}"
 ext4load mmc 0:${rootpart} ${kernel_addr_r} /boot/zImage
 ext4load mmc 0:${rootpart} ${ramdisk_addr_r} /boot/uInitrd
 
-setenv bootargs "console=serial0,115200 console=tty1 root=${rootdev} rootfstype=ext4 fsck.repair=yes rootwait quiet overlayroot=tmpfs rauc.slot=${rauc_slot}"
+if test "x${DEV_MODE}" = "x1"; then
+    echo "WARNING: Booting in DEVELOPER MODE (mutable rootfs, OverlayFS disabled)"
+    setenv overlay_arg "overlayroot=disabled"
+else
+    setenv overlay_arg "overlayroot=tmpfs"
+fi
+
+setenv bootargs "console=serial0,115200 console=tty1 root=${rootdev} rootfstype=ext4 fsck.repair=yes rootwait quiet ${overlay_arg} rauc.slot=${rauc_slot}"
 
 # Boot using ${fdt_addr} prepared by Raspberry Pi start.elf (preserves config.txt dtparams)
 bootz ${kernel_addr_r} ${ramdisk_addr_r} ${fdt_addr}

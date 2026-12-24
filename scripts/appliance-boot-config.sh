@@ -20,3 +20,7 @@ else
     : > /run/appliance-ssh/authorized_keys
 fi
 chmod 0644 /run/appliance-ssh/authorized_keys
+
+if grep -qw 'overlayroot=disabled' /proc/cmdline 2>/dev/null; then
+    mount -o remount,rw /boot/firmware || true
+fi

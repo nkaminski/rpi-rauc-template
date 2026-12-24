@@ -33,8 +33,9 @@ if [[ "${ADMIN_USER}" != "pi" ]] && id -u pi >/dev/null 2>&1; then
     userdel -r pi || true
 fi
 
-echo "==> Installing generic early-boot helper and system configs"
+echo "==> Installing generic early-boot helper, dev-mode toggle, and system configs"
 install -m 0755 /tmp/appliance-boot-config.sh /usr/local/sbin/appliance-boot-config
+install -m 0755 /tmp/appliance-dev-mode.sh /usr/local/sbin/appliance-dev-mode
 cp -r /tmp/overlay/etc/* /etc/
 
 sed "s|__RAUC_COMPATIBLE__|${RAUC_COMPATIBLE}|g" \
@@ -116,6 +117,6 @@ echo "==> Cleaning up caches and temporary files"
 apt-get autoremove -y --purge
 apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/app /tmp/src /tmp/overlay /tmp/appliance.env \
-    /tmp/appliance-boot-config.sh /tmp/rauc.cert.pem /tmp/customize-chroot.sh
+    /tmp/appliance-boot-config.sh /tmp/appliance-dev-mode.sh /tmp/rauc.cert.pem /tmp/customize-chroot.sh
 
 echo "==> Chroot provisioning complete"

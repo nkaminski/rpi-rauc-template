@@ -54,5 +54,5 @@ When asked to build a new purpose-specific Raspberry Pi appliance using this tem
 Always run before finishing any change:
 ```bash
 bash -n appliance.env app/install.sh scripts/generate-keys.sh image-builder/build.sh image-builder/customize-chroot.sh
-sh -n scripts/appliance-boot-config.sh
+sh -n scripts/appliance-boot-config.sh scripts/appliance-dev-mode.sh
 ```

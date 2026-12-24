@@ -87,5 +87,14 @@ ssh admin@<pi-ip> "sudo rauc install http://<host-ip>:8000/<APP_NAME>-1.1.0.rauc
 ssh admin@<pi-ip> "rauc status"
 ```
 
+### 6. Developer Mode (Temporary Mutable Root & Boot)
+To temporarily reboot into the active rootfs with OverlayFS disabled and `/boot/firmware` mounted read-write (for live debugging or config tweaks):
+
+```bash
+ssh admin@<pi-ip> "sudo appliance-dev-mode enable"   # Sets U-Boot DEV_MODE=1 and reboots rw
+ssh admin@<pi-ip> "sudo appliance-dev-mode status"   # Check current & next-boot mode
+ssh admin@<pi-ip> "sudo appliance-dev-mode disable"  # Returns to immutable OverlayFS + ro boot
+```
+
 ## License
 MIT — see [LICENSE](LICENSE).

@@ -124,6 +124,7 @@ fi
 
 # Stage generic template files, then layer app-specific overrides on top
 cp "$TEMPLATE_DIR/scripts/appliance-boot-config.sh" "$MNT_BASE/tmp/appliance-boot-config.sh"
+cp "$TEMPLATE_DIR/scripts/appliance-dev-mode.sh" "$MNT_BASE/tmp/appliance-dev-mode.sh"
 cp -r "$TEMPLATE_DIR/overlay" "$MNT_BASE/tmp/overlay"
 if [[ "$TEMPLATE_DIR" != "/work" && -d /work/overlay ]]; then
     cp -r /work/overlay/. "$MNT_BASE/tmp/overlay/"
