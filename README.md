@@ -6,7 +6,7 @@ Reusable template for building **immutable, headless Raspberry Pi OS (32-bit `ar
 - **Atomic A/B OTA & Rollback:** Signed RAUC `verity` bundles (`p2` Slot A / `p3` Slot B), mainline U-Boot with redundant dual-CRC raw MMC env (`0x400000` / `0x420000`), and automatic commit via `appliance-rauc-good.service` once `HEALTHCHECK_UNIT` is ready.
 - **Immutable OS:** Native Raspberry Pi OS OverlayFS (`overlayroot=tmpfs`), read-only `/boot/firmware` (`ro`), and a `16M` volatile RAM journald cap.
 - **FAT32 Runtime Config:** Standard Netplan v2 (`network.yaml`) and key-only SSH (`authorized_keys`) copied into `/run` at early boot and preserved across OTA updates.
-- **Low-Power & Reliable:** Broadcom 14 s hardware watchdog (`dtparam=watchdog=on`), HDMI/TV-out/audio disabled, stock voltage (`over_voltage=0`).
+- **Hardware Watchdog & Clean Base Config:** Broadcom 14 s hardware watchdog (`dtparam=watchdog=on`) and `kernel=u-boot.bin` in base `config.txt`; apps customize audio/video/power via `include config.app.txt`.
 - **Multi-Pi Ready:** Defaults to Pi 1 / Zero (`rpi_defconfig`); presets for Pi 2, Pi 3, and Pi 4 in [appliance.env](appliance.env).
 
 ---
@@ -34,7 +34,8 @@ Partition 1 (`bootfs`, FAT32) is mounted **read-only (`ro`)** at runtime and **n
 | :--- | :--- | :--- |
 | `network.yaml` | Standard **Netplan v2** Ethernet config (DHCP default, or static IPv4) | Copied to `/run/netplan/99-appliance.yaml` (`0600`) and applied via `netplan generate` before networking starts. |
 | `authorized_keys` | SSH public keys for key-only login (`ssh admin@<pi-ip>`) | Copied to `/run/appliance-ssh/authorized_keys` (`0644`); password and root SSH logins are disabled. |
-| `config.txt` | Pi firmware config | Chain-loads `u-boot.bin`, enables `dtparam=watchdog=on`, disables video/audio, keeps `over_voltage=0`. |
+| `config.txt` | Base Pi firmware config | Chain-loads `u-boot.bin`, enables `dtparam=watchdog=on`, and includes `config.app.txt`. |
+| `config.app.txt` | App-specific firmware overrides | Optional per-appliance settings (HDMI/framebuffer, audio, `gpu_mem`, overlays, power tuning). |
 
 ---
 

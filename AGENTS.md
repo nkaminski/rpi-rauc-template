@@ -25,6 +25,7 @@ When asked to build a new purpose-specific Raspberry Pi appliance using this tem
    - Enable the app's systemd service(s) (`systemctl enable <service>`)
 4. **Add app-specific `overlay/` files** (layered over `rpi-rauc-template/overlay/`):
    - `overlay/etc/systemd/system/<app>.service` (recommend `Type=notify`, `WatchdogSec=15s`, `Restart=always`, `StartLimitAction=reboot-force`, `ProtectSystem=strict`)
+   - `overlay/boot/firmware/config.app.txt` (optional Pi firmware overrides included by base `config.txt`, e.g., disabling HDMI/audio or enabling overlays)
    - `overlay/boot/firmware/<app>.yaml` (optional runtime config template editable on the FAT32 partition; leave Ethernet in the template's standard Netplan v2 `network.yaml` and SSH keys in `authorized_keys`)
 5. **Add a thin `scripts/build-image.sh` wrapper** that:
    - Sources `$TEMPLATE_DIR/appliance.env` then `$REPO_ROOT/appliance.env`
@@ -46,7 +47,7 @@ When asked to build a new purpose-specific Raspberry Pi appliance using this tem
 2. **Read-Only FAT32 Boot Partition:** `/boot/firmware` (`/dev/mmcblk0p1`) is mounted `ro` in `/etc/fstab`. The redundant dual-CRC U-Boot environment lives in the unpartitioned 8 MiB gap before `p1` (`0x400000` and `0x420000`, `0x20000` bytes each) — keep `image-builder/uboot/rpi_rauc.fragment`, `overlay/etc/fw_env.config`, and `GAP_SIZE_MB=8` in `image-builder/build.sh` strictly synchronized.
 3. **Self-Contained A/B Slots:** Each ext4 rootfs slot (`p2` Slot A, `p3` Slot B, `SLOT_SIZE_MB=2560` MiB) carries its own `/boot/zImage` and `/boot/uInitrd` (with OverlayFS initramfs). U-Boot passes `${fdt_addr}` prepared by `start.elf` so `config.txt` `dtparam=` settings (`watchdog=on`, `audio=off`, etc.) are preserved.
 4. **Standard Boot Config Only:** Keep `scripts/appliance-boot-config.sh` a minimal POSIX `/bin/sh` script copying standard Netplan v2 `/boot/firmware/network.yaml` and `/boot/firmware/authorized_keys` to `/run` (no custom network syntax, no Python dependency in the base template).
-5. **No Undervolting:** Keep `over_voltage=0` in `overlay/boot/firmware/config.txt`; prioritize reliability over aggressive undervolting.
+5. **Base vs. App `config.txt`:** Keep `overlay/boot/firmware/config.txt` minimal (`kernel=u-boot.bin`, `dtparam=watchdog=on`, `include config.app.txt`) so downstream appliances can enable or disable audio/video/overlays via `overlay/boot/firmware/config.app.txt`. Avoid negative `over_voltage` in `config.app.txt` for reliability.
 6. **Bounded RAM Logs:** Keep `Storage=volatile` and `RuntimeMaxUse=16M` in `overlay/etc/systemd/journald.conf.d/volatile.conf` so 256 MB / 512 MB Pi 1/Zero boards never OOM under OverlayFS.
 7. **Container Rebuild Boundary:** Only `image-builder/Containerfile`, `image-builder/uboot/rpi_rauc.fragment`, and `image-builder/uboot/boot.cmd` are baked into the container image. Everything else is mounted at runtime.
 

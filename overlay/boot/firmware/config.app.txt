@@ -1,0 +1,2 @@
+# App-specific Raspberry Pi config.txt overrides (included by config.txt).
+# Override this file in your downstream repo's overlay/boot/firmware/config.app.txt.

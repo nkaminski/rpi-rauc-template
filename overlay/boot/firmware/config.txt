@@ -1,23 +1,11 @@
-# Headless Raspberry Pi Appliance — Low-Power & High-Reliability config.txt
-# Chain-loads U-Boot for RAUC atomic A/B updates with automatic rollback.
+# Base Raspberry Pi Appliance config.txt (rpi-rauc-template)
+# App-specific hardware overrides live in config.app.txt.
 
-# Chain-load U-Boot (preserves firmware-patched DTB with dtparam settings below)
+# Chain-load U-Boot (preserves firmware-patched DTB with dtparam settings)
 kernel=u-boot.bin
-
-# Disable KMS/DRM/HDMI/V3D graphics stack entirely
-max_framebuffers=0
-disable_fw_kms_setup=1
-enable_tvout=0
-gpu_mem=16
-
-# Disable unused peripherals
-camera_auto_detect=0
-display_auto_detect=0
-dtparam=audio=off
-
-# Conservative clock & voltage settings (stock voltage for maximum reliability)
-force_turbo=0
-over_voltage=0
 
 # Enable Broadcom hardware watchdog (/dev/watchdog0)
 dtparam=watchdog=on
+
+# Include app-specific hardware overrides (audio, video, power, overlays, etc.)
+include config.app.txt
