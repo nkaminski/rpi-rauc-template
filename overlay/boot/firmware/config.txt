@@ -14,8 +14,6 @@ gpu_mem=16
 camera_auto_detect=0
 display_auto_detect=0
 dtparam=audio=off
-dtparam=act_led_trigger=none
-dtparam=act_led_activelow=off
 
 # Conservative clock & voltage settings (stock voltage for maximum reliability)
 force_turbo=0
