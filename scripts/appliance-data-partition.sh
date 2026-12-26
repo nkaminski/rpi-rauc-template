@@ -1,11 +1,11 @@
 #!/bin/sh
-# Auto-create and mount persistent /data (p4) in any remaining SD card space (>= 16 MiB).
+# Auto-create and mount persistent /data (p4) in any remaining SD card space (>= 128 MiB).
 set -eu
 
 DISK="/dev/mmcblk0"
 PART="/dev/mmcblk0p4"
 MOUNT_POINT="/data"
-MIN_SECTORS=32768 # 16 MiB (512-byte sectors)
+MIN_SECTORS=262144 # 128 MiB (512-byte sectors)
 
 if [ ! -b "$PART" ]; then
     [ -f /sys/block/mmcblk0/size ] || exit 0
