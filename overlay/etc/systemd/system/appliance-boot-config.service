@@ -1,8 +1,8 @@
 [Unit]
-Description=Apply FAT32 boot partition network and SSH key config
+Description=Apply FAT32 boot partition hostname, network, and SSH key config
 DefaultDependencies=no
 After=local-fs.target
-Before=NetworkManager.service systemd-networkd.service ssh.service sshd.service
+Before=NetworkManager.service systemd-networkd.service avahi-daemon.service ssh.service sshd.service
 
 [Service]
 Type=oneshot

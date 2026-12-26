@@ -91,6 +91,20 @@ fi
 
 ARCH="${ARCH:-armhf}"
 echo "==> Enabling OverlayFS initramfs and packaging kernel + /boot/uInitrd (${ARCH})"
+# Prune unused kernel initrds before enable_overlayfs so update-initramfs only rebuilds our target kernel
+TARGET_SUFFIX=""
+case "${INITRD_IMG:-initramfs}" in
+    initramfs)      TARGET_SUFFIX="-v6" ;;
+    initramfs7)     TARGET_SUFFIX="-v7" ;;
+    initramfs7l)    TARGET_SUFFIX="-v7l" ;;
+    initramfs8)     TARGET_SUFFIX="-v8" ;;
+    initramfs_2712) TARGET_SUFFIX="-2712" ;;
+esac
+if [[ -n "$TARGET_SUFFIX" ]] && compgen -G "/boot/initrd.img-*${TARGET_SUFFIX}" >/dev/null; then
+    for initrd in /boot/initrd.img-*; do
+        [[ "$initrd" == *"$TARGET_SUFFIX" ]] || rm -f "$initrd"
+    done
+fi
 raspi-config nonint enable_overlayfs
 
 if [[ ! -f "/boot/firmware/${KERNEL_IMG}" ]]; then

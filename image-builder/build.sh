@@ -32,6 +32,8 @@ esac
 
 BASE_IMAGE_PATH="${BASE_IMAGE_PATH:-}"
 BUNDLE_VERSION="${BUNDLE_VERSION:-1.0.0}"
+BUNDLE_ONLY="${BUNDLE_ONLY:-0}"
+XZ_LEVEL="${XZ_LEVEL:-3}"
 KEY_DIR="${KEY_DIR:-/keys}"
 OUTPUT_DIR="${OUTPUT_DIR:-/work/dist}"
 CACHE_DIR="${CACHE_DIR:-/work/.cache}"
@@ -215,6 +217,13 @@ rauc bundle \
     "$BUNDLE_OUT"
 (cd "$OUTPUT_DIR" && sha256sum "$(basename "$BUNDLE_OUT")" > "$(basename "$BUNDLE_OUT").sha256")
 
+if [[ "${BUNDLE_ONLY}" == "1" ]]; then
+    cleanup
+    echo "==> Build complete (BUNDLE_ONLY=1)!"
+    echo "    RAUC bundle:   $BUNDLE_OUT"
+    exit 0
+fi
+
 echo "==> Assembling flashable A/B SD card image (8 MiB U-Boot env gap + p1 FAT32 + p2 Slot A + p3 Slot B)"
 TOTAL_MB=$((GAP_SIZE_MB + BOOT_SIZE_MB + SLOT_SIZE_MB + SLOT_SIZE_MB + 8))
 AB_IMG="$WORK_DIR/${APP_NAME}-ab.img"
@@ -241,7 +250,14 @@ echo "==> Populating p1 (FAT32 boot/config) with Pi firmware, U-Boot, boot.scr, 
 mount "$AB_P1" "$MNT_BOOT"
 cp -a "$WORK_DIR/fw/." "$MNT_BOOT/"
 cp /opt/uboot/u-boot.bin "$MNT_BOOT/u-boot.bin"
-cp /opt/uboot/boot.scr "$MNT_BOOT/boot.scr"
+if [[ -f "$TEMPLATE_DIR/image-builder/uboot/boot.cmd" ]]; then
+    MKIMAGE_ARCH="arm"
+    [[ "$ARCH" == "arm64" ]] && MKIMAGE_ARCH="arm64"
+    mkimage -A "$MKIMAGE_ARCH" -T script -C none -n "RAUC A/B Boot" \
+        -d "$TEMPLATE_DIR/image-builder/uboot/boot.cmd" "$MNT_BOOT/boot.scr" >/dev/null
+else
+    cp /opt/uboot/boot.scr "$MNT_BOOT/boot.scr"
+fi
 cp -r "$TEMPLATE_DIR/overlay/boot/firmware/." "$MNT_BOOT/"
 if [[ "$TEMPLATE_DIR" != "/work" && -d /work/overlay/boot/firmware ]]; then
     cp -r /work/overlay/boot/firmware/. "$MNT_BOOT/"
@@ -258,8 +274,8 @@ sync
 cleanup
 
 IMG_OUT="$OUTPUT_DIR/${APP_NAME}-ab.img.xz"
-echo "==> Compressing final A/B SD card image: $IMG_OUT"
-xz -T0 -6 -c "$AB_IMG" > "$IMG_OUT"
+echo "==> Compressing final A/B SD card image (xz -T0 -${XZ_LEVEL}): $IMG_OUT"
+xz -T0 "-${XZ_LEVEL}" -c "$AB_IMG" > "$IMG_OUT"
 (cd "$OUTPUT_DIR" && sha256sum "$(basename "$IMG_OUT")" > "$(basename "$IMG_OUT").sha256")
 
 echo "==> Build complete!"

@@ -5,7 +5,7 @@ Reusable template for building **immutable Raspberry Pi OS (`armhf` and `arm64`)
 ## Features
 - **Atomic A/B OTA & Rollback:** Signed RAUC `verity` bundles (`p2` Slot A / `p3` Slot B), mainline U-Boot with redundant dual-CRC raw MMC env (`0x400000` / `0x420000`), and automatic commit via `appliance-rauc-good.service` once `HEALTHCHECK_UNIT` is ready.
 - **Immutable OS:** Native Raspberry Pi OS OverlayFS (`overlayroot=tmpfs`), read-only `/boot/firmware` (`ro`), and a `16M` volatile RAM journald cap.
-- **FAT32 Runtime Config:** Standard Netplan v2 (`network.yaml`) and key-only SSH (`authorized_keys`) copied into `/run` at early boot and preserved across OTA updates.
+- **FAT32 Runtime Config:** Optional `hostname` override, upstream Raspberry Pi OS Netplan v2 (`network-config`), and key-only SSH (`authorized_keys`) applied at early boot and preserved across OTA updates.
 - **Hardware Watchdog & Clean Base Config:** Broadcom 14 s hardware watchdog (`dtparam=watchdog=on`) and `kernel=u-boot.bin` in base `config.txt`; apps customize audio/video/power via `include config.app.txt`.
 - **Multi-Pi Ready (`armhf` & `arm64`):** Defaults to Pi 1 / Zero (`armhf`, `rpi_defconfig`); presets for Pi 2, Pi 3, Pi 4, Pi 5, and Zero 2 W (`arm64`, `rpi_arm64_defconfig`) in [appliance.env](appliance.env). Device tree `overlays/` are copied automatically.
 
@@ -19,7 +19,7 @@ Reusable template for building **immutable Raspberry Pi OS (`armhf` and `arm64`)
 flowchart LR
     A["1. Pi Firmware (p1 FAT32, RO)<br/>config.txt -> u-boot.bin"] --> B["2. U-Boot A/B<br/>Redundant MMC env (0x400000)<br/>Pick Slot A (p2) or Slot B (p3)"]
     B --> C["3. Linux + OverlayFS<br/>Active slot RO + RAM tmpfs<br/>/boot/firmware mounted RO"]
-    C --> D["4. Boot Config -> /run<br/>network.yaml + authorized_keys<br/>to /run (zero SD writes)"]
+    C --> D["4. Boot Config -> /run<br/>hostname + network-config +<br/>authorized_keys (zero SD writes)"]
     D --> E["5. App READY & RAUC Commit<br/>HEALTHCHECK_UNIT ready<br/>rauc status mark-good"]
     E -. "Crash / 14s watchdog reset<br/>Auto-fallback to previous slot" .-> B
 ```
@@ -32,7 +32,8 @@ Partition 1 (`bootfs`, FAT32) is mounted **read-only (`ro`)** at runtime and **n
 
 | File | Purpose | Notes |
 | :--- | :--- | :--- |
-| `network.yaml` | Standard **Netplan v2** Ethernet config (DHCP default, or static IPv4) | Copied to `/run/netplan/99-appliance.yaml` (`0600`) and applied via `netplan generate` before networking starts. |
+| `hostname` | Optional hostname override (single line, e.g. `kitchen-sensor`) | If present and non-empty, updates `/etc/hostname`, `127.0.1.1` in `/etc/hosts`, and kernel hostname in the tmpfs overlay before NetworkManager and mDNS start. |
+| `network-config` | Upstream Raspberry Pi OS **Netplan v2** network config (DHCP default, or static IPv4) | Copied to `/run/netplan/99-appliance.yaml` (`0600`) and applied via `netplan generate` before networking starts (`network.yaml` is also accepted as a fallback). |
 | `authorized_keys` | SSH public keys for key-only login (`ssh admin@<pi-ip>`) | Copied to `/run/appliance-ssh/authorized_keys` (`0644`); password and root SSH logins are disabled. |
 | `config.txt` | Base Pi firmware config | Chain-loads `u-boot.bin`, enables `dtparam=watchdog=on`, and includes `config.app.txt`. |
 | `config.app.txt` | App-specific firmware overrides | Optional per-appliance settings (HDMI/framebuffer, audio, `gpu_mem`, overlays, power tuning). |
@@ -74,8 +75,8 @@ docker run --rm --privileged \
 ```
 
 Outputs in `dist/`:
-- `dist/<APP_NAME>-ab.img.xz` — flashable A/B SD card image (requires **≥ 8 GB** SD card)
-- `dist/<APP_NAME>-1.0.0.raucb` — signed RAUC OTA bundle
+- `dist/<APP_NAME>-ab.img.xz` — flashable A/B SD card image (requires **≥ 8 GB** SD card; set `XZ_LEVEL=6` for smaller/slower compression, default `3`)
+- `dist/<APP_NAME>-1.0.0.raucb` — signed RAUC OTA bundle (set `BUNDLE_ONLY=1` to skip building the SD image for faster OTA-only builds)
 
 ### 5. Remote Atomic OTA Update
 Rebuild with a bumped `BUNDLE_VERSION`, then stream over HTTP straight to the inactive SD slot (avoids buffering in RAM):

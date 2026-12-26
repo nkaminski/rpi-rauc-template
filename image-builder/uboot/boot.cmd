@@ -14,19 +14,29 @@ for BOOT_SLOT in "${BOOT_ORDER}"; do
         # Slot already selected
     elif test "x${BOOT_SLOT}" = "xA"; then
         if test 0x${BOOT_A_LEFT} -gt 0; then
-            setexpr BOOT_A_LEFT ${BOOT_A_LEFT} - 1
-            echo "RAUC: Booting slot A (${BOOT_A_LEFT} attempts remaining)"
-            setenv rauc_slot "A"
-            setenv rootpart "2"
-            setenv rootdev "/dev/mmcblk0p2"
+            if test -e mmc 0:2 /boot/Image || test -e mmc 0:2 /boot/zImage; then
+                setexpr BOOT_A_LEFT ${BOOT_A_LEFT} - 1
+                echo "RAUC: Booting slot A (${BOOT_A_LEFT} attempts remaining)"
+                setenv rauc_slot "A"
+                setenv rootpart "2"
+                setenv rootdev "/dev/mmcblk0p2"
+            else
+                echo "RAUC: Skipping empty slot A"
+                setenv BOOT_A_LEFT 0
+            fi
         fi
     elif test "x${BOOT_SLOT}" = "xB"; then
         if test 0x${BOOT_B_LEFT} -gt 0; then
-            setexpr BOOT_B_LEFT ${BOOT_B_LEFT} - 1
-            echo "RAUC: Booting slot B (${BOOT_B_LEFT} attempts remaining)"
-            setenv rauc_slot "B"
-            setenv rootpart "3"
-            setenv rootdev "/dev/mmcblk0p3"
+            if test -e mmc 0:3 /boot/Image || test -e mmc 0:3 /boot/zImage; then
+                setexpr BOOT_B_LEFT ${BOOT_B_LEFT} - 1
+                echo "RAUC: Booting slot B (${BOOT_B_LEFT} attempts remaining)"
+                setenv rauc_slot "B"
+                setenv rootpart "3"
+                setenv rootdev "/dev/mmcblk0p3"
+            else
+                echo "RAUC: Skipping empty slot B"
+                setenv BOOT_B_LEFT 0
+            fi
         fi
     fi
 done
@@ -53,11 +63,10 @@ setenv bootargs "console=serial0,115200 console=tty1 root=${rootdev} rootfstype=
 # Boot using ${fdt_addr} prepared by Raspberry Pi start.elf (preserves config.txt dtparams)
 echo "RAUC: Loading kernel and initrd from mmc 0:${rootpart}"
 if test -e mmc 0:${rootpart} /boot/Image; then
-    ext4load mmc 0:${rootpart} ${kernel_addr_r} /boot/Image
-    ext4load mmc 0:${rootpart} ${ramdisk_addr_r} /boot/uInitrd
-    booti ${kernel_addr_r} ${ramdisk_addr_r} ${fdt_addr}
-else
-    ext4load mmc 0:${rootpart} ${kernel_addr_r} /boot/zImage
-    ext4load mmc 0:${rootpart} ${ramdisk_addr_r} /boot/uInitrd
-    bootz ${kernel_addr_r} ${ramdisk_addr_r} ${fdt_addr}
+    ext4load mmc 0:${rootpart} ${kernel_addr_r} /boot/Image && ext4load mmc 0:${rootpart} ${ramdisk_addr_r} /boot/uInitrd && booti ${kernel_addr_r} ${ramdisk_addr_r} ${fdt_addr}
+elif test -e mmc 0:${rootpart} /boot/zImage; then
+    ext4load mmc 0:${rootpart} ${kernel_addr_r} /boot/zImage && ext4load mmc 0:${rootpart} ${ramdisk_addr_r} /boot/uInitrd && bootz ${kernel_addr_r} ${ramdisk_addr_r} ${fdt_addr}
 fi
+
+echo "RAUC: Boot failed for slot ${rauc_slot}; resetting"
+reset
