@@ -13,6 +13,8 @@ if [[ ! -d "$TEMPLATE_DIR" ]]; then
     TEMPLATE_DIR="/work"
 fi
 
+CLI_BUNDLE_VERSION="${BUNDLE_VERSION:-}"
+
 # Load template defaults first, then override with app-specific appliance.env
 # shellcheck source=/dev/null
 source "$TEMPLATE_DIR/appliance.env"
@@ -31,7 +33,7 @@ case "$ARCH" in
 esac
 
 BASE_IMAGE_PATH="${BASE_IMAGE_PATH:-}"
-BUNDLE_VERSION="${BUNDLE_VERSION:-1.0.0}"
+BUNDLE_VERSION="${CLI_BUNDLE_VERSION:-${BUNDLE_VERSION:-1.0.0}}"
 BUNDLE_ONLY="${BUNDLE_ONLY:-0}"
 XZ_LEVEL="${XZ_LEVEL:-3}"
 KEY_DIR="${KEY_DIR:-/keys}"
@@ -134,6 +136,7 @@ if [[ "$TEMPLATE_DIR" != "/work" && -f /work/appliance.env ]]; then
     printf '\n' >> "$MNT_BASE/tmp/appliance.env"
     cat /work/appliance.env >> "$MNT_BASE/tmp/appliance.env"
 fi
+printf '\nBUNDLE_VERSION=%s\n' "${BUNDLE_VERSION}" >> "$MNT_BASE/tmp/appliance.env"
 
 # Stage generic template files, then layer app-specific overrides on top
 cp "$TEMPLATE_DIR/scripts/appliance-boot-config.sh" "$MNT_BASE/tmp/appliance-boot-config.sh"
@@ -167,10 +170,8 @@ chroot "$MNT_BASE" /tmp/customize-chroot.sh
 if [[ -n "$QEMU_BIN" ]]; then
     rm -f "$MNT_BASE/usr/bin/${QEMU_BIN}"
 fi
-rm -f "$MNT_BASE/etc/resolv.conf"
-if [[ -f "$MNT_BASE/etc/resolv.conf.orig" ]]; then
-    mv "$MNT_BASE/etc/resolv.conf.orig" "$MNT_BASE/etc/resolv.conf"
-fi
+rm -f "$MNT_BASE/etc/resolv.conf" "$MNT_BASE/etc/resolv.conf.orig"
+ln -s /run/systemd/resolve/stub-resolv.conf "$MNT_BASE/etc/resolv.conf"
 
 umount -lf "$MNT_BASE/dev/pts" "$MNT_BASE/dev" "$MNT_BASE/proc" "$MNT_BASE/sys"
 
@@ -274,7 +275,7 @@ sync
 cleanup
 
 IMG_OUT="$OUTPUT_DIR/${APP_NAME}-ab.img.xz"
-echo "==> Compressing final A/B SD card image (xz -T0 -${XZ_LEVEL}): $IMG_OUT"
+echo "==> Compressing final A/B SD card image (xz -${XZ_LEVEL}): $IMG_OUT"
 xz -T0 "-${XZ_LEVEL}" -c "$AB_IMG" > "$IMG_OUT"
 (cd "$OUTPUT_DIR" && sha256sum "$(basename "$IMG_OUT")" > "$(basename "$IMG_OUT").sha256")
 

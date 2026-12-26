@@ -7,9 +7,38 @@ export DEBIAN_FRONTEND=noninteractive
 # shellcheck source=/dev/null
 source /tmp/appliance.env
 
-echo "==> Configuring hostname (${HOSTNAME})"
+echo "==> Configuring default hostname (${HOSTNAME}), en_US.UTF-8 locale, US keymap, and login banner"
 echo "${HOSTNAME}" > /etc/hostname
 sed -i "s/127\.0\.1\.1.*/127.0.1.1\t${HOSTNAME}/" /etc/hosts || true
+printf '%s (%s) v%s\n' "${APP_NAME}" "${RAUC_COMPATIBLE}" "${BUNDLE_VERSION:-1.0.0}" > /etc/motd
+printf '%s (%s) v%s — \\n \\l\n\n' "${APP_NAME}" "${RAUC_COMPATIBLE}" "${BUNDLE_VERSION:-1.0.0}" > /etc/issue
+if [[ -f /etc/locale.gen ]]; then
+    sed -i 's/^# *en_US\.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
+    locale-gen en_US.UTF-8 >/dev/null 2>&1 || true
+    printf 'LANG=en_US.UTF-8\n' > /etc/default/locale
+fi
+if [[ -f /etc/default/keyboard ]]; then
+    sed -i 's/^XKBLAYOUT=.*/XKBLAYOUT="us"/' /etc/default/keyboard
+fi
+
+# Prune non-target initramfs entries early so dpkg triggers only rebuild the active kernel flavor
+TARGET_KVER_GLOB=""
+case "${KERNEL_IMG:-kernel.img}" in
+    kernel.img)      TARGET_KVER_GLOB="*-rpi-v6" ;;
+    kernel7.img)     TARGET_KVER_GLOB="*-rpi-v7" ;;
+    kernel7l.img)    TARGET_KVER_GLOB="*-rpi-v7l" ;;
+    kernel8.img)     TARGET_KVER_GLOB="*-rpi-v8" ;;
+    kernel_2712.img) TARGET_KVER_GLOB="*-rpi-2712" ;;
+esac
+if [[ -n "$TARGET_KVER_GLOB" ]] && compgen -G "/boot/initrd.img-${TARGET_KVER_GLOB}" >/dev/null; then
+    for entry in /boot/initrd.img-*; do
+        kver="${entry#/boot/initrd.img-}"
+        # shellcheck disable=SC2053
+        if [[ "$kver" != $TARGET_KVER_GLOB ]]; then
+            rm -f "$entry"
+        fi
+    done
+fi
 
 echo "==> Installing base appliance packages"
 apt-get update
@@ -18,8 +47,36 @@ apt-get install -y --no-install-recommends \
     libubootenv-tool \
     netplan.io \
     openssh-server \
+    overlayroot \
+    raspberrypi-sys-mods \
     rauc \
+    rauc-service \
+    systemd-resolved \
     u-boot-tools
+
+echo "==> Removing desktop/first-boot packages unnecessary on immutable appliances"
+PURGE_PKGS=(
+    apparmor
+    bluez
+    cloud-init
+    dphys-swapfile
+    man-db
+    modemmanager
+    network-manager
+    rpi-cloud-init-mods
+    triggerhappy
+    userconf-pi
+)
+if [[ "${ARCH:-armhf}" == "armhf" ]]; then
+    PURGE_PKGS+=(rpi-eeprom)
+fi
+apt-get purge -y --auto-remove "${PURGE_PKGS[@]}" || true
+rm -f /etc/ssh/sshd_config.d/rename_user.conf \
+    /etc/cron.d/e2scrub_all \
+    /etc/cron.daily/apt-compat \
+    /etc/cron.daily/dpkg \
+    /etc/cron.daily/man-db \
+    /etc/cron.weekly/man-db
 
 echo "==> Creating key-only SSH management user (${ADMIN_USER})"
 if ! id -u "${ADMIN_USER}" >/dev/null 2>&1; then
@@ -46,9 +103,23 @@ sed "s|__ADMIN_USER__|${ADMIN_USER}|g" \
     /etc/ssh/sshd_config.d/99-appliance.conf.tmpl > /etc/ssh/sshd_config.d/99-appliance.conf
 rm -f /etc/ssh/sshd_config.d/99-appliance.conf.tmpl
 
+sed "s|__ADMIN_USER__|${ADMIN_USER}|g" \
+    /etc/systemd/system/getty@tty1.service.d/autologin.conf.tmpl > /etc/systemd/system/getty@tty1.service.d/autologin.conf
+rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf.tmpl
+
 sed "s|__HEALTHCHECK_UNIT__|${HEALTHCHECK_UNIT}|g" \
     /etc/systemd/system/appliance-rauc-good.service.tmpl > /etc/systemd/system/appliance-rauc-good.service
 rm -f /etc/systemd/system/appliance-rauc-good.service.tmpl
+
+if [[ -z "${RUNTIME_WATCHDOG_SEC:-}" ]]; then
+    if [[ "${KERNEL_IMG:-kernel.img}" == "kernel.img" ]]; then
+        RUNTIME_WATCHDOG_SEC="off"
+    else
+        RUNTIME_WATCHDOG_SEC="14s"
+    fi
+fi
+sed -i "s|__RUNTIME_WATCHDOG_SEC__|${RUNTIME_WATCHDOG_SEC}|g" \
+    /etc/systemd/system.conf.d/watchdog.conf
 
 cp /tmp/rauc.cert.pem /etc/rauc/keyring.pem
 chmod 0644 /etc/rauc/keyring.pem
@@ -57,9 +128,8 @@ if ! grep -q "^Include /etc/ssh/sshd_config.d/\*\.conf" /etc/ssh/sshd_config; th
     sed -i '1i Include /etc/ssh/sshd_config.d/*.conf' /etc/ssh/sshd_config
 fi
 
-echo "==> Generating stable SSH host keys baked into immutable root"
+echo "==> Removing shared SSH host keys (generated once per device on first boot)"
 rm -f /etc/ssh/ssh_host_*
-ssh-keygen -A
 
 echo "==> Configuring slot-independent /etc/fstab (read-only /boot/firmware)"
 cat > /etc/fstab <<'EOF'
@@ -67,21 +137,41 @@ proc            /proc           proc    defaults          0       0
 /dev/mmcblk0p1  /boot/firmware  vfat    defaults,ro,nofail 0      2
 EOF
 
-echo "==> Disabling non-essential services and swap"
+echo "==> Disabling non-essential services and timers"
 systemctl mask \
     apt-daily.timer \
     apt-daily-upgrade.timer \
-    bluetooth.service \
-    dphys-swapfile.service \
-    hciuart.service \
-    man-db.timer \
-    ModemManager.service \
-    triggerhappy.service \
+    dpkg-db-backup.timer \
+    e2scrub_all.timer \
+    e2scrub_reap.service \
+    fstrim.timer \
+    ldconfig.service \
+    nftables.service \
+    paxctld.service \
+    regenerate_ssh_host_keys.service \
+    rpi-eeprom-update.service \
+    rpi-resize-swap-file.service \
+    rpi-resize.service \
+    rpi-usb-gadget-ics.service \
+    rsync.service \
+    sshd-keygen.service \
+    sshswitch.service \
+    systemd-binfmt.service \
+    systemd-confext.service \
+    systemd-growfs-root.service \
+    systemd-pstore.service \
+    systemd-sysext.service \
+    systemd-sysext.socket \
+    udisks2.service \
     wpa_supplicant.service \
     || true
 
 systemctl enable \
+    rauc.service \
     ssh.service \
+    systemd-networkd.service \
+    systemd-networkd-wait-online.service \
+    systemd-resolved.service \
     appliance-boot-config.service \
     appliance-rauc-good.service
 
@@ -90,22 +180,8 @@ if [[ -x /tmp/app/install.sh ]]; then
 fi
 
 ARCH="${ARCH:-armhf}"
-echo "==> Enabling OverlayFS initramfs and packaging kernel + /boot/uInitrd (${ARCH})"
-# Prune unused kernel initrds before enable_overlayfs so update-initramfs only rebuilds our target kernel
-TARGET_SUFFIX=""
-case "${INITRD_IMG:-initramfs}" in
-    initramfs)      TARGET_SUFFIX="-v6" ;;
-    initramfs7)     TARGET_SUFFIX="-v7" ;;
-    initramfs7l)    TARGET_SUFFIX="-v7l" ;;
-    initramfs8)     TARGET_SUFFIX="-v8" ;;
-    initramfs_2712) TARGET_SUFFIX="-2712" ;;
-esac
-if [[ -n "$TARGET_SUFFIX" ]] && compgen -G "/boot/initrd.img-*${TARGET_SUFFIX}" >/dev/null; then
-    for initrd in /boot/initrd.img-*; do
-        [[ "$initrd" == *"$TARGET_SUFFIX" ]] || rm -f "$initrd"
-    done
-fi
-raspi-config nonint enable_overlayfs
+echo "==> Packaging kernel + OverlayFS /boot/uInitrd (${ARCH})"
+update-initramfs -u -k all
 
 if [[ ! -f "/boot/firmware/${KERNEL_IMG}" ]]; then
     echo "ERROR: /boot/firmware/${KERNEL_IMG} not found" >&2
@@ -138,7 +214,8 @@ if [[ -z "$INITRD_SRC" ]]; then
 fi
 mkimage -A "${MKIMAGE_ARCH}" -O linux -T ramdisk -C none -n "OverlayFS Initrd" -d "$INITRD_SRC" /boot/uInitrd
 
-echo "==> Cleaning up caches and temporary files"
+echo "==> Refreshing dynamic linker cache and cleaning up caches"
+ldconfig
 apt-get autoremove -y --purge
 apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/app /tmp/src /tmp/overlay /tmp/appliance.env \

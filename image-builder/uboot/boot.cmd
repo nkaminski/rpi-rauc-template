@@ -58,10 +58,16 @@ else
     setenv overlay_arg "overlayroot=tmpfs"
 fi
 
-setenv bootargs "console=serial0,115200 console=tty1 root=${rootdev} rootfstype=ext4 fsck.repair=yes rootwait quiet ${overlay_arg} rauc.slot=${rauc_slot}"
+setenv bootargs "console=serial0,115200 console=tty1 root=${rootdev} rootfstype=ext4 fsck.repair=yes rootwait audit=0 cfg80211.ieee80211_regdom=US ${overlay_arg} rauc.slot=${rauc_slot}"
+
+# Allow bootz/booti to relocate the firmware-prepared FDT and initrd to safe high RAM.
+# On Pi 1 (armhf), start.elf places the ~30 KiB DTB at 0x100; leaving fdt_high=ffffffff
+# causes the ARM32 zImage decompressor's page tables (0x4000-0x8000) to overwrite it.
+setenv fdt_high
+setenv initrd_high
 
 # Boot using ${fdt_addr} prepared by Raspberry Pi start.elf (preserves config.txt dtparams)
-echo "RAUC: Loading kernel and initrd from mmc 0:${rootpart}"
+echo "RAUC: Loading kernel and initrd from mmc 0:${rootpart} (fdt=${fdt_addr})"
 if test -e mmc 0:${rootpart} /boot/Image; then
     ext4load mmc 0:${rootpart} ${kernel_addr_r} /boot/Image && ext4load mmc 0:${rootpart} ${ramdisk_addr_r} /boot/uInitrd && booti ${kernel_addr_r} ${ramdisk_addr_r} ${fdt_addr}
 elif test -e mmc 0:${rootpart} /boot/zImage; then

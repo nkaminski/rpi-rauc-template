@@ -7,5 +7,8 @@ kernel=u-boot.bin
 # Enable Broadcom hardware watchdog (/dev/watchdog0)
 dtparam=watchdog=on
 
+# Keep ACT LED off until appliance-rauc-good.service marks the slot good (heartbeat)
+dtparam=act_led_trigger=none
+
 # Include app-specific hardware overrides (audio, video, power, overlays, etc.)
 include config.app.txt

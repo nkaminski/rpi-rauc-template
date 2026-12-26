@@ -6,6 +6,7 @@ Requires=__HEALTHCHECK_UNIT__
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/rauc status mark-good
+ExecStartPost=/bin/sh -c 'for t in /sys/class/leds/ACT/trigger /sys/class/leds/led0/trigger; do [ -w "$t" ] && echo heartbeat > "$t" && break; done || true'
 RemainAfterExit=yes
 
 [Install]

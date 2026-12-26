@@ -1,4 +1,6 @@
-# Key-based SSH management only; authorized_keys loaded from FAT32 boot partition into /run.
+# Key-based SSH management only; host keys and authorized_keys loaded from FAT32 boot partition into /run.
+HostKey /run/appliance-ssh/ssh_host_ed25519_key
+HostKey /run/appliance-ssh/ssh_host_ecdsa_key
 PermitRootLogin no
 PasswordAuthentication no
 KbdInteractiveAuthentication no

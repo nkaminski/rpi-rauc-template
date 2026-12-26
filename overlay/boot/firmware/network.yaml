@@ -4,10 +4,11 @@
 
 network:
   version: 2
-  renderer: NetworkManager
+  renderer: networkd
   ethernets:
     eth0:
       dhcp4: true
+      dhcp-identifier: mac
       # Uncomment below (and set dhcp4: false) for a static IPv4 address:
       # dhcp4: false
       # addresses:

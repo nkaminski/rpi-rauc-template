@@ -20,7 +20,7 @@ case "$cmd" in
     enable)
         require_root
         fw_setenv DEV_MODE 1
-        echo "Developer mode enabled for next boot (mutable / and /boot/firmware). Rebooting..."
+        echo "Developer mode enabled for next boot (mutable /, rw /boot/firmware, HDMI stays on). Rebooting..."
         exec systemctl reboot
         ;;
     disable)
