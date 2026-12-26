@@ -85,7 +85,6 @@ if [[ "${ARCH:-armhf}" == "armhf" ]]; then
 fi
 apt-get purge -y --auto-remove "${PURGE_PKGS[@]}" || true
 rm -f /etc/ssh/sshd_config.d/rename_user.conf \
-    /etc/update-motd.d/97-overlayroot \
     /etc/cron.d/e2scrub_all \
     /etc/cron.daily/apt-compat \
     /etc/cron.daily/dpkg \
