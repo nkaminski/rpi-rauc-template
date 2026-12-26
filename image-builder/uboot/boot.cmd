@@ -2,8 +2,8 @@
 # Compiled to boot.scr via: mkimage -A arm|arm64 -T script -C none -d boot.cmd boot.scr
 
 test -n "${BOOT_ORDER}" || setenv BOOT_ORDER "A B"
-test -n "${BOOT_A_LEFT}" || setenv BOOT_A_LEFT 2
-test -n "${BOOT_B_LEFT}" || setenv BOOT_B_LEFT 2
+test -n "${BOOT_A_LEFT}" || setenv BOOT_A_LEFT 3
+test -n "${BOOT_B_LEFT}" || setenv BOOT_B_LEFT 3
 
 setenv rauc_slot ""
 setenv rootpart ""
@@ -45,8 +45,8 @@ if test -n "${rauc_slot}"; then
     saveenv
 else
     echo "RAUC: No valid slot found; resetting boot attempts and rebooting"
-    setenv BOOT_A_LEFT 2
-    setenv BOOT_B_LEFT 2
+    setenv BOOT_A_LEFT 3
+    setenv BOOT_B_LEFT 3
     saveenv
     reset
 fi
