@@ -171,6 +171,7 @@ systemctl mask \
     sshswitch.service \
     systemd-binfmt.service \
     systemd-confext.service \
+    systemd-fsck-root.service \
     systemd-growfs-root.service \
     systemd-pstore.service \
     systemd-sysext.service \

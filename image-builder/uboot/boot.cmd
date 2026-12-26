@@ -58,7 +58,7 @@ else
     setenv overlay_arg "overlayroot=tmpfs"
 fi
 
-setenv bootargs "console=serial0,115200 console=tty1 root=${rootdev} rootfstype=ext4 fsck.repair=yes rootwait audit=0 cfg80211.ieee80211_regdom=US ${overlay_arg} rauc.slot=${rauc_slot}"
+setenv bootargs "console=serial0,115200 console=tty1 root=${rootdev} rootfstype=ext4 rootwait audit=0 cfg80211.ieee80211_regdom=US ${overlay_arg} rauc.slot=${rauc_slot}"
 
 # Allow bootz/booti to relocate the firmware-prepared FDT and initrd to safe high RAM.
 # On Pi 1 (armhf), start.elf places the ~30 KiB DTB at 0x100; leaving fdt_high=ffffffff
