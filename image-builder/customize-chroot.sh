@@ -39,6 +39,15 @@ if [[ -n "$TARGET_KVER_GLOB" ]] && compgen -G "/boot/initrd.img-${TARGET_KVER_GL
         fi
     done
 fi
+if [[ -n "$TARGET_KVER_GLOB" ]] && compgen -G "/lib/modules/${TARGET_KVER_GLOB}" >/dev/null; then
+    for moddir in /lib/modules/*; do
+        kver="$(basename "$moddir")"
+        # shellcheck disable=SC2053
+        if [[ "$kver" != $TARGET_KVER_GLOB ]]; then
+            rm -rf "$moddir"
+        fi
+    done
+fi
 
 echo "==> Configuring dpkg exclusions (skip non-English locales)"
 mkdir -p /etc/dpkg/dpkg.cfg.d
