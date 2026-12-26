@@ -40,9 +40,9 @@ if [[ -n "$TARGET_KVER_GLOB" ]] && compgen -G "/boot/initrd.img-${TARGET_KVER_GL
     done
 fi
 
-echo "==> Configuring dpkg exclusions (skip manpages, info, and non-English locales)"
+echo "==> Configuring dpkg exclusions (skip non-English locales)"
 mkdir -p /etc/dpkg/dpkg.cfg.d
-cp /tmp/overlay/etc/dpkg/dpkg.cfg.d/01-nodoc-nolocale /etc/dpkg/dpkg.cfg.d/01-nodoc-nolocale
+cp /tmp/overlay/etc/dpkg/dpkg.cfg.d/01-nolocale /etc/dpkg/dpkg.cfg.d/01-nolocale
 
 echo "==> Installing base appliance packages"
 apt-get update
@@ -65,8 +65,6 @@ PURGE_PKGS=(
     cloud-init
     dphys-swapfile
     man-db
-    manpages
-    manpages-dev
     modemmanager
     network-manager
     rpi-cloud-init-mods
@@ -220,8 +218,7 @@ if [[ -z "$INITRD_SRC" ]]; then
 fi
 mkimage -A "${MKIMAGE_ARCH}" -O linux -T ramdisk -C none -n "OverlayFS Initrd" -d "$INITRD_SRC" /boot/uInitrd
 
-echo "==> Pruning pre-installed manpages, info pages, and non-English locales"
-rm -rf /usr/share/man/* /usr/share/info/*
+echo "==> Pruning pre-installed non-English locales"
 find /usr/share/locale -mindepth 1 -maxdepth 1 ! -name 'en*' ! -name 'locale.alias' -exec rm -rf {} + 2>/dev/null || true
 
 echo "==> Refreshing dynamic linker cache and cleaning up caches"
