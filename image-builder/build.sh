@@ -114,6 +114,7 @@ BASE_CACHE_KEY="$(
         sha256sum \
             "$TEMPLATE_DIR/image-builder/customize-chroot.sh" \
             "$TEMPLATE_DIR/scripts/appliance-boot-config.sh" \
+            "$TEMPLATE_DIR/scripts/appliance-data-partition.sh" \
             "$TEMPLATE_DIR/scripts/appliance-dev-mode.sh"
         find "$TEMPLATE_DIR/overlay/etc" -type f | sort | xargs sha256sum
     } | sha256sum | cut -c1-12
@@ -160,6 +161,7 @@ if [[ -n "$BASE_IMAGE_PATH" || ! -f "$BASE_ROOTFS_TAR" || ! -f "$BASE_FW_TAR" ]]
         cat /work/appliance.env >> "$MNT_BASE/tmp/appliance.env"
     fi
     cp "$TEMPLATE_DIR/scripts/appliance-boot-config.sh" "$MNT_BASE/tmp/appliance-boot-config.sh"
+    cp "$TEMPLATE_DIR/scripts/appliance-data-partition.sh" "$MNT_BASE/tmp/appliance-data-partition.sh"
     cp "$TEMPLATE_DIR/scripts/appliance-dev-mode.sh" "$MNT_BASE/tmp/appliance-dev-mode.sh"
     cp -r "$TEMPLATE_DIR/overlay" "$MNT_BASE/tmp/overlay"
     cp "$TEMPLATE_DIR/image-builder/customize-chroot.sh" "$MNT_BASE/tmp/customize-chroot.sh"
@@ -172,8 +174,9 @@ if [[ -n "$BASE_IMAGE_PATH" || ! -f "$BASE_ROOTFS_TAR" || ! -f "$BASE_FW_TAR" ]]
         rm -f "$MNT_BASE/usr/bin/${QEMU_BIN}"
     fi
     rm -rf "$MNT_BASE/tmp/overlay" "$MNT_BASE/tmp/appliance.env" \
-        "$MNT_BASE/tmp/appliance-boot-config.sh" "$MNT_BASE/tmp/appliance-dev-mode.sh" \
-        "$MNT_BASE/tmp/customize-chroot.sh" "$MNT_BASE/var/lib/apt/lists/"*
+        "$MNT_BASE/tmp/appliance-boot-config.sh" "$MNT_BASE/tmp/appliance-data-partition.sh" \
+        "$MNT_BASE/tmp/appliance-dev-mode.sh" "$MNT_BASE/tmp/customize-chroot.sh" \
+        "$MNT_BASE/var/lib/apt/lists/"*
     umount -lf "$MNT_BASE/dev/pts" "$MNT_BASE/dev" "$MNT_BASE/proc" "$MNT_BASE/sys"
 
     # Extract Pi firmware files and DT overlays

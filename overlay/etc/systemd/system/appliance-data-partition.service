@@ -1,0 +1,13 @@
+[Unit]
+Description=Auto-provision and mount persistent /data partition (p4)
+DefaultDependencies=no
+After=local-fs.target
+Before=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/appliance-data-partition
+
+[Install]
+WantedBy=multi-user.target

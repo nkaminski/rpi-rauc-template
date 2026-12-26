@@ -102,9 +102,11 @@ run_base() {
         userdel -r pi || true
     fi
 
-    echo "==> [base] Installing generic early-boot helper, dev-mode toggle, and template configs"
+    echo "==> [base] Installing generic early-boot helper, data partition helper, dev-mode toggle, and template configs"
     install -m 0755 /tmp/appliance-boot-config.sh /usr/local/sbin/appliance-boot-config
+    install -m 0755 /tmp/appliance-data-partition.sh /usr/local/sbin/appliance-data-partition
     install -m 0755 /tmp/appliance-dev-mode.sh /usr/local/sbin/appliance-dev-mode
+    mkdir -p /data
     cp -r /tmp/overlay/etc/* /etc/
 
     if ! grep -q "^Include /etc/ssh/sshd_config.d/\*\.conf" /etc/ssh/sshd_config; then
@@ -156,7 +158,8 @@ EOF
         systemd-networkd.service \
         systemd-networkd-wait-online.service \
         systemd-resolved.service \
-        appliance-boot-config.service
+        appliance-boot-config.service \
+        appliance-data-partition.service
 
     ARCH="${ARCH:-armhf}"
     echo "==> [base] Packaging kernel + OverlayFS /boot/uInitrd (${ARCH})"

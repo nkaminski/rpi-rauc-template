@@ -3,7 +3,7 @@
 Reusable builder for **immutable Raspberry Pi OS (`armhf` and `arm64`) appliances** with **RAUC + mainline U-Boot atomic A/B OTA updates**, OverlayFS, and read-only FAT32 `/boot/firmware`.
 
 ## Key Features
-- **Atomic A/B OTA:** Signed RAUC `verity` bundles (`p2` Slot A / `p3` Slot B), mainline U-Boot with redundant dual-CRC raw MMC env (`0x400000` / `0x420000`), empty-slot skipping, no PXE/DHCP fallback, and automatic commit via `appliance-rauc-good.service` (switching the ACT LED from off → `heartbeat`).
+- **Atomic A/B OTA:** Signed RAUC `verity` bundles (`p2` Slot A / `p3` Slot B, `adaptive=block-hash-index`), mainline U-Boot with redundant dual-CRC raw MMC env (`0x400000` / `0x420000`), empty-slot skipping, no PXE/DHCP fallback, optional auto-provisioned `/data` partition (`p4`) in remaining SD space, and automatic commit via `appliance-rauc-good.service` (switching the ACT LED from off → `heartbeat`).
 - **Immutable & Fast-Booting OS:** OverlayFS (`overlayroot=tmpfs`), read-only `/boot/firmware`, volatile `16M` journald cap, `systemd-networkd` + `systemd-resolved` (via `/usr/lib/netplan/generate` C binary), `en_US.UTF-8` + US keymap, `tty1` autologin for `admin`, and stripped first-boot/desktop bloat (`cloud-init`, `userconf-pi`, `network-manager`, `man-db`, `bluez`, `apparmor`, etc. purged; `raspi-config`, `cron` + `logrotate`, `wpasupplicant`, `udisks2`, `rsync`, and `rpi-eeprom` on `arm64` kept).
 - **Multi-Pi (`armhf` & `arm64`):** Presets for Pi 1/Zero (`armhf`) through Pi 3/4/5/Zero 2 W (`arm64`) in [appliance.env](appliance.env). Hardware watchdog defaults to `14s` on multi-core Pis and `off` on single-core Pi 1 (`KERNEL_IMG=kernel.img`).
 
