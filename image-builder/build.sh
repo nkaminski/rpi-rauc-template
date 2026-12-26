@@ -207,6 +207,7 @@ format=verity
 
 [image.rootfs]
 filename=rootfs.ext4
+adaptive=block-hash-index
 EOF
 
 BUNDLE_OUT="$OUTPUT_DIR/${APP_NAME}-${BUNDLE_VERSION}.raucb"
