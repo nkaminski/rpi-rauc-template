@@ -10,6 +10,16 @@ export DEBIAN_FRONTEND=noninteractive
 source /tmp/appliance.env
 
 run_base() {
+    echo "==> [base] Configuring dpkg exclusions (skip non-English locales)"
+    mkdir -p /etc/dpkg/dpkg.cfg.d
+    cp /tmp/overlay/etc/dpkg/dpkg.cfg.d/01-nolocale /etc/dpkg/dpkg.cfg.d/01-nolocale
+
+    echo "==> [base] Updating package lists and upgrading installed packages"
+    apt-get update
+    apt-get upgrade -y \
+        -o Dpkg::Options::="--force-confdef" \
+        -o Dpkg::Options::="--force-confold"
+
     echo "==> [base] Configuring en_US.UTF-8 locale and US keymap"
     if [[ -f /etc/locale.gen ]]; then
         sed -i 's/^# *en_US\.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
@@ -48,12 +58,7 @@ run_base() {
         done
     fi
 
-    echo "==> [base] Configuring dpkg exclusions (skip non-English locales)"
-    mkdir -p /etc/dpkg/dpkg.cfg.d
-    cp /tmp/overlay/etc/dpkg/dpkg.cfg.d/01-nolocale /etc/dpkg/dpkg.cfg.d/01-nolocale
-
     echo "==> [base] Installing base appliance packages"
-    apt-get update
     apt-get install -y --no-install-recommends \
         initramfs-tools \
         libubootenv-tool \
