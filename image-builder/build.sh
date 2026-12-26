@@ -53,11 +53,16 @@ if [[ ! -f "$KEY_DIR/rauc.cert.pem" || ! -f "$KEY_DIR/rauc.key.pem" ]]; then
     exit 1
 fi
 
-attach_part() {
-    local img="$1" part="$2" offset size loop_dev i
+ensure_loop_devices() {
+    local i
     for i in $(seq 0 31); do
         [[ -e "/dev/loop${i}" ]] || mknod -m 660 "/dev/loop${i}" b 7 "${i}"
     done
+}
+
+attach_part() {
+    local img="$1" part="$2" offset size loop_dev
+    ensure_loop_devices
     read -r offset size < <(
         parted -m -s "$img" unit B print \
             | awk -F: -v n="$part" '$1 == n { gsub(/B/, "", $2); gsub(/B/, "", $4); print $2, $4 }'
@@ -202,6 +207,7 @@ else
     tar --numeric-owner -xf "$BASE_FW_TAR" -C "$WORK_DIR/fw"
 
     echo "==> Creating standalone ext4 rootfs image (${SLOT_SIZE_MB} MiB) from cached base"
+    ensure_loop_devices
     truncate -s "${SLOT_SIZE_MB}M" "$WORK_DIR/bundle/rootfs.ext4"
     mkfs.ext4 -q -F -m 0 -L rootfs "$WORK_DIR/bundle/rootfs.ext4"
     mount -o loop "$WORK_DIR/bundle/rootfs.ext4" "$MNT_SLOT"
